@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Entity Defense</title>
+<meta name="description" content="Entity Defense - an isometric tower defense game. Build towers. Stop the entities. Save the core.">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; color: #dfe8f0;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; user-select: none; }
+  canvas { display: block; touch-action: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .hidden { display: none !important; }
+
+  #hud { position: fixed; top: 10px; left: 10px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 5; }
+  .stat { background: rgba(10,16,24,.82); border: 1px solid #2c3d4f; border-radius: 8px;
+    padding: 6px 12px; font-size: 16px; font-weight: 600; }
+  .stat small { display: block; font-size: 10px; letter-spacing: 1.5px; color: #7f96aa; font-weight: 600; }
+  #sLives { color: #ff7a7a; } #sMoney { color: #ffd766; } #sWave { color: #8fe3ff; }
+
+  #controls { position: fixed; top: 10px; right: 10px; display: flex; gap: 8px; z-index: 5; }
+  .btn { background: rgba(10,16,24,.85); border: 1px solid #36506a; border-radius: 8px; padding: 9px 14px;
+    font-size: 14px; font-weight: 600; }
+  .btn:hover { border-color: #8fe3ff; }
+  .btn.go { background: #16603a; border-color: #36c27a; }
+  .btn.go:disabled { background: #1b2530; border-color: #2c3d4f; color: #6b7d8d; cursor: default; }
+
+  #towers { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px;
+    z-index: 5; max-width: 98vw; }
+  .tw { width: 104px; background: rgba(10,16,24,.88); border: 2px solid #2c3d4f; border-radius: 10px;
+    padding: 7px 4px; text-align: center; }
+  .tw b { display: block; font-size: 15px; }
+  .tw i { display: block; font-style: normal; font-size: 11px; color: #9db0c2; margin: 2px 0; }
+  .tw span { color: #ffd766; font-weight: 700; font-size: 14px; }
+  .tw.sel { border-color: #7dffb0; box-shadow: 0 0 12px rgba(125,255,176,.5); }
+  .tw.poor { opacity: .45; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+  #panel { position: fixed; right: 10px; top: 64px; width: 190px; background: rgba(10,16,24,.92);
+    border: 1px solid #36506a; border-radius: 10px; padding: 12px; z-index: 5; font-size: 14px; }
+  #panel h3 { margin: 0 0 6px; font-size: 17px; }
+  #panel p { margin: 3px 0; color: #b5c5d4; }
+  #panel .btn { width: 100%; margin-top: 8px; }
+  #panel .btn:disabled { opacity: .45; cursor: default; }
+
+  #msg { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+    background: rgba(8,10,16,.88); border: 1px solid #7a2b2b; border-radius: 10px; padding: 10px 20px;
+    font-size: 18px; text-align: center; max-width: 90vw; opacity: 0; transition: opacity .4s; }
+  #msg.show { opacity: 1; }
+  #msg b { color: #ff8a8a; }
+
+  #hurt { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .5s;
+    box-shadow: inset 0 0 160px 50px rgba(255,0,0,.75); }
+  #dread { position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    box-shadow: inset 0 0 200px 60px rgba(0,0,0,.8); }
+
+  .overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 20px;
+    background: radial-gradient(ellipse at center, rgba(20,6,12,.72), rgba(0,0,0,.96)); }
+  .overlay h1 { font-size: clamp(38px, 9vw, 92px); margin: 0; letter-spacing: 6px; color: #ffe9e9;
+    text-shadow: 0 0 24px #ff2a2a, 0 0 70px #7a0000; animation: flick 4s infinite; }
+  .overlay h2 { font-size: clamp(26px, 6vw, 56px); margin: 0 0 12px; }
+  .overlay p { font-size: clamp(15px, 2.6vw, 20px); color: #b9c6d2; max-width: 620px; line-height: 1.5; }
+  .big { margin-top: 26px; font-size: 22px; font-weight: 700; padding: 14px 44px; border-radius: 10px;
+    background: #8e1515; border: 2px solid #ff5b5b; color: #fff; letter-spacing: 2px; }
+  .big:hover { background: #b51d1d; }
+  #caption { min-height: 3.2em; font-size: clamp(20px, 4vw, 34px); color: #f1f5f9; max-width: 860px;
+    line-height: 1.4; text-shadow: 0 2px 12px #000; }
+  #skip { position: absolute; bottom: 24px; right: 24px; }
+  #introTalk { background: rgba(0,0,0,.45); justify-content: flex-end; padding-bottom: 14vh; }
+  @keyframes flick { 0%,92%,96%,100% { opacity: 1; } 94% { opacity: .55; } 98% { opacity: .8; } }
+
+  @media (max-width: 640px) {
+    .tw { width: 78px; padding: 5px 2px; } .tw b { font-size: 13px; } .tw i { font-size: 9.5px; }
+    .stat { font-size: 14px; padding: 4px 8px; } .btn { padding: 7px 9px; font-size: 12px; }
+    #controls { top: auto; bottom: 96px; right: 6px; flex-direction: column; }
+    #panel { top: 60px; width: 160px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div id="hud" class="hidden">
+  <div class="stat"><small>LIVES</small><span id="sLives">20</span></div>
+  <div class="stat"><small>MONEY</small><span id="sMoney">$0</span></div>
+  <div class="stat"><small>WAVE</small><span id="sWave">0 / 20</span></div>
+</div>
+
+<div id="controls" class="hidden">
+  <button class="btn go" id="bWave">Start Wave</button>
+  <button class="btn" id="bSpeed">Speed x1</button>
+  <button class="btn" id="bSound">Sound: On</button>
+</div>
+
+<div id="towers" class="hidden"></div>
+
+<div id="panel" class="hidden">
+  <h3 id="pName"></h3>
+  <p id="pLevel"></p><p id="pDmg"></p><p id="pRange"></p>
+  <button class="btn" id="bUp"></button>
+  <button class="btn" id="bSell"></button>
+</div>
+
+<div id="msg"></div>
+<div id="dread"></div>
+<div id="hurt"></div>
+
+<div class="overlay" id="title">
+  <h1>ENTITY DEFENSE</h1>
+  <p>Something is coming through the door.<br>Build towers. Stop the entities. Save the core.</p>
+  <button class="big" id="bStart">START</button>
+  <p style="font-size:13px;color:#6f8090">Turn your sound on.</p>
+</div>
+
+<div class="overlay hidden" id="introTalk">
+  <div id="caption"></div>
+  <button class="btn" id="skip">Skip &raquo;</button>
+</div>
+
+<div class="overlay hidden" id="end">
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <button class="big" id="bAgain">PLAY AGAIN</button>
+</div>
+
+<audio id="voice" src="audio/intro.mp3" preload="auto"></audio>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------------------------------------------------------------- data */
+const COLS = 16, ROWS = 10, T = 2, MAX_WAVE = 20;
+const WAYPOINTS = [[0,1],[4,1],[4,7],[8,7],[8,2],[12,2],[12,8],[15,8]];
+const tx = c => (c - COLS / 2 + .5) * T;
+const tz = r => (r - ROWS / 2 + .5) * T;
+
+const TOWERS = {
+  gun:   { name: 'Gun',   cost: 50,  range: 5.5, rate: .35, dmg: 8,   color: 0xa9c0d6, desc: 'Fast shots' },
+  frost: { name: 'Ice',   cost: 70,  range: 4.6, rate: 1.1, dmg: 5,   color: 0x66ddff, desc: 'Makes them slow', slow: .5 },
+  blast: { name: 'Bomb',  cost: 110, range: 5.5, rate: 1.5, dmg: 30,  color: 0xff9944, desc: 'Hits many', splash: 2.5 },
+  laser: { name: 'Laser', cost: 180, range: 8.5, rate: 1.8, dmg: 120, color: 0xff44aa, desc: 'Very strong' },
+};
+
+const ENEMIES = {
+  crawler: { name: 'Crawler',   hp: 30,   speed: 2.2, reward: 5,   lives: 1,  h: 1.0, info: 'It is small and weak.' },
+  runner:  { name: 'Runner',    hp: 24,   speed: 4.4, reward: 6,   lives: 1,  h: 2.3, info: 'It is thin and very fast.' },
+  brute:   { name: 'Brute',     hp: 170,  speed: 1.4, reward: 15,  lives: 2,  h: 2.5, info: 'It is big and strong.' },
+  watcher: { name: 'Watcher',   hp: 75,   speed: 2.6, reward: 10,  lives: 1,  h: 2.6, info: 'It sees you. Ice does not slow it.', noSlow: true },
+  shade:   { name: 'Shade',     hp: 120,  speed: 3.0, reward: 14,  lives: 2,  h: 3.0, info: 'It has no face. It heals itself.', regen: .05 },
+  horror:  { name: 'The Mouth', hp: 1400, speed: 1.1, reward: 120, lives: 8,  h: 4.6, info: 'It is the worst one. Stop it!' },
+};
+const FIRST_SEEN = { 1: 'crawler', 3: 'runner', 5: 'brute', 7: 'watcher', 10: 'horror', 12: 'shade' };
+
+const INTRO = [
+  'Commander, wake up.', 'This is Facility Nine.', 'Deep under the ground, we opened a door.',
+  'It was a mistake.', 'Now, strange things are coming through that door.', 'We call them entities.',
+  'At first, they are small.', 'Later, they are big, fast, and very scary.', 'You are the new commander.',
+  'Build towers.', 'Stop the entities.', 'Do not let them reach the core.',
+  'If the core falls, the world falls.', 'Good luck, Commander.', 'We need you.',
+];
+
+/* ---------------------------------------------------------------- scene */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060a);
+
+const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
+camera.position.set(40, 40, 40);
+camera.lookAt(0, 0, 0);
+
+function resize() {
+  const w = innerWidth, h = innerHeight, aspect = w / h;
+  const halfH = Math.max(14.5, 20 / aspect);
+  camera.left = -halfH * aspect; camera.right = halfH * aspect;
+  camera.top = halfH + 1; camera.bottom = -halfH + 1;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+const ambient = new THREE.AmbientLight(0x8fa8d0, 1.9);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xdde8ff, 2.6);
+sun.position.set(14, 30, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 });
+scene.add(sun);
+
+const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .75, metalness: .15, ...o });
+const G = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true;
+  if (parent) parent.add(m); return m;
+}
+
+/* path */
+const pathSet = new Set();
+for (let i = 0; i < WAYPOINTS.length - 1; i++) {
+  let [c, r] = WAYPOINTS[i]; const [c2, r2] = WAYPOINTS[i + 1];
+  pathSet.add(c + ',' + r);
+  while (c !== c2 || r !== r2) { c += Math.sign(c2 - c); r += Math.sign(r2 - r); pathSet.add(c + ',' + r); }
+}
+const PTS = WAYPOINTS.map(([c, r]) => new THREE.Vector2(tx(c), tz(r)));
+PTS.unshift(new THREE.Vector2(tx(0) - T, tz(1)));       // come out of the door
+const SEG = []; let PATH_LEN = 0;
+for (let i = 0; i < PTS.length - 1; i++) {
+  const len = PTS[i].distanceTo(PTS[i + 1]);
+  SEG.push({ a: PTS[i], b: PTS[i + 1], len, start: PATH_LEN }); PATH_LEN += len;
+}
+function pathPos(d, out) {
+  for (const s of SEG) {
+    if (d <= s.start + s.len || s === SEG[SEG.length - 1]) {
+      const t = Math.min(1, Math.max(0, (d - s.start) / s.len));
+      out.x = s.a.x + (s.b.x - s.a.x) * t; out.z = s.a.y + (s.b.y - s.a.y) * t;
+      out.dx = (s.b.x - s.a.x) / s.len; out.dz = (s.b.y - s.a.y) / s.len;
+      return out;
+    }
+  }
+}
+
+/* floor */
+{
+  const tileGeo = new THREE.BoxGeometry(T * .95, .3, T * .95);
+  const floorA = M(0x2b3a4b), floorB = M(0x324355), pathM = M(0x6a4034, { roughness: .95, emissive: 0x2a0c06 });
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const isPath = pathSet.has(c + ',' + r);
+    const m = mesh(tileGeo, isPath ? pathM : ((r + c) % 2 ? floorA : floorB), tx(c), isPath ? -.22 : -.15, tz(r), scene);
+    m.castShadow = false; m.receiveShadow = true;
+  }
+  const base = mesh(new THREE.BoxGeometry(COLS * T + 1.4, 1, ROWS * T + 1.4), M(0x0c1118), 0, -.8, 0, scene);
+  base.castShadow = false;
+  // back walls
+  const wallM = M(0x18202b);
+  mesh(new THREE.BoxGeometry(.7, 4.5, ROWS * T + 1.4), wallM, -COLS * T / 2 - .35, 1.95, 0, scene);
+  mesh(new THREE.BoxGeometry(COLS * T + 1.4, 4.5, .7), wallM, 0, 1.95, -ROWS * T / 2 - .35, scene);
+  // wall lights and pipes
+  const strip = G(0x2f6f8f);
+  for (let i = -3; i <= 3; i++) {
+    mesh(new THREE.BoxGeometry(1.6, .12, .1), strip, i * 4.4, 3.4, -ROWS * T / 2 + .05, scene).castShadow = false;
+  }
+  for (let i = 0; i < 3; i++) {
+    mesh(new THREE.BoxGeometry(.1, .12, 1.6), strip, -COLS * T / 2 + .05, 3.4, 1 + i * 3.4, scene).castShadow = false;
+  }
+  const pipe = mesh(new THREE.CylinderGeometry(.16, .16, COLS * T, 8), M(0x3b3f45, { metalness: .6 }), 0, 1.2, -ROWS * T / 2 + .2, scene);
+  pipe.rotation.z = Math.PI / 2;
+}
+
+/* the door (portal) */
+const portal = new THREE.Group();
+portal.position.set(-COLS * T / 2 + .1, 1.7, tz(1));
+portal.rotation.y = Math.PI / 2;
+scene.add(portal);
+mesh(new THREE.TorusGeometry(1.5, .28, 10, 28), M(0x2a1f33, { metalness: .5 }), 0, 0, 0, portal);
+const portalCore = mesh(new THREE.CircleGeometry(1.4, 28), G(0x9a2cff, { transparent: true, opacity: .85 }), 0, 0, .05, portal);
+const portalInner = mesh(new THREE.CircleGeometry(.8, 20), G(0x12001f), 0, 0, .08, portal);
+portalCore.castShadow = portalInner.castShadow = false;
+const portalLight = new THREE.PointLight(0xa040ff, 40, 16);
+portalLight.position.set(tx(0), 2, tz(1)); scene.add(portalLight);
+
+/* the core */
+const coreGroup = new THREE.Group();
+coreGroup.position.set(tx(15), 0, tz(8)); scene.add(coreGroup);
+mesh(new THREE.CylinderGeometry(.85, 1, .5, 8), M(0x39424d, { metalness: .6 }), 0, .25, 0, coreGroup);
+const coreGem = mesh(new THREE.IcosahedronGeometry(.75, 0), G(0x55f0ff), 0, 1.6, 0, coreGroup);
+const coreRing = mesh(new THREE.TorusGeometry(1.1, .06, 6, 30), G(0x2aa6c4), 0, 1.6, 0, coreGroup);
+const coreLight = new THREE.PointLight(0x40e8ff, 35, 14);
+coreLight.position.set(tx(15), 2.2, tz(8)); scene.add(coreLight);
+
+/* hover + range helpers */
+const hover = mesh(new THREE.BoxGeometry(T * .95, .06, T * .95), G(0x55ff99, { transparent: true, opacity: .45 }), 0, .04, 0, scene);
+hover.castShadow = false; hover.visible = false;
+const rangeRing = mesh(new THREE.RingGeometry(.97, 1, 64), G(0xffffff, { transparent: true, opacity: .55, side: THREE.DoubleSide }), 0, .06, 0, scene);
+rangeRing.rotation.x = -Math.PI / 2; rangeRing.castShadow = false; rangeRing.visible = false;
+
+/* ---------------------------------------------------------------- sound */
+let actx = null, master = null, soundOn = true, lastShot = 0;
+const voice = document.getElementById('voice');
+function initAudio() {
+  if (actx) return;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = .5; master.connect(actx.destination);
+    for (const f of [41, 43.5, 82.7]) {            // low hum of the facility
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = .022;
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
+      o.connect(lp).connect(g).connect(master); o.start();
+    }
+  } catch (e) { actx = null; }
+}
+function tone(f, dur, type = 'square', vol = .12, slide = 0) {
+  if (!actx || !soundOn) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur);
+}
+function boom(dur = .35, vol = .25) {
+  if (!actx || !soundOn) return;
+  const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = actx.createBufferSource(), g = actx.createGain(), lp = actx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.value = vol;
+  s.buffer = buf; s.connect(lp).connect(g).connect(master); s.start();
+}
+
+/* ---------------------------------------------------------------- entities (look) */
+const SPH = new THREE.SphereGeometry(1, 14, 10), BOX = new THREE.BoxGeometry(1, 1, 1);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 8), CONE = new THREE.ConeGeometry(1, 1, 8);
+function part(geo, mat, parent, x, y, z, sx, sy, sz) {
+  const m = mesh(geo, mat, x, y, z, parent); m.scale.set(sx, sy ?? sx, sz ?? sx); return m;
+}
+const BUILD = {
+  crawler() {
+    const g = new THREE.Group(), skin = M(0x4a5a3c, { emissive: 0x0a1206 });
+    part(SPH, skin, g, 0, .45, 0, .5, .34, .6);
+    part(SPH, G(0xff2a2a), g, -.17, .55, .5, .08); part(SPH, G(0xff2a2a), g, .17, .55, .5, .08);
+    const legs = [];
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1, l = part(BOX, skin, g, side * .55, .25, (i % 3 - 1) * .38, .5, .07, .07);
+      l.rotation.z = side * .5; legs.push(l);
+    }
+    g.userData.anim = t => legs.forEach((l, i) => l.rotation.y = Math.sin(t * 16 + i * 2) * .5);
+    return g;
+  },
+  runner() {
+    const g = new THREE.Group(), skin = M(0xc9c2b4, { emissive: 0x1a1816 });
+    const body = new THREE.Group(); g.add(body); body.rotation.x = .35;
+    part(CYL, skin, body, 0, 1.15, 0, .17, 1.1, .17);
+    part(SPH, skin, body, 0, 1.95, 0, .26, .34, .26);
+    part(SPH, G(0x000000), body, -.1, 2.0, .21, .07, .1, .05); part(SPH, G(0x000000), body, .1, 2.0, .21, .07, .1, .05);
+    part(BOX, G(0x200000), body, 0, 1.8, .22, .16, .1, .05);
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .25, 1.6, 0); body.add(a);
+      part(CYL, skin, a, 0, -.65, 0, .06, 1.3, .06); return a; });
+    const legs = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .12, .75, 0); g.add(a);
+      part(CYL, skin, a, 0, -.38, 0, .07, .76, .07); return a; });
+    g.userData.anim = t => { const s = Math.sin(t * 14);
+      arms[0].rotation.x = -1 + s * .7; arms[1].rotation.x = -1 - s * .7; legs[0].rotation.x = s * .9; legs[1].rotation.x = -s * .9; };
+    return g;
+  },
+  brute() {
+    const g = new THREE.Group(), skin = M(0x6b3b3b, { emissive: 0x180606 });
+    const body = part(SPH, skin, g, 0, 1.15, 0, 1.0, 1.1, .9);
+    part(SPH, skin, g, -.95, 1.6, 0, .5); part(SPH, skin, g, .95, 1.6, 0, .5);
+    part(BOX, G(0x1a0000), g, 0, .85, .82, .8, .28, .1);
+    for (let i = 0; i < 5; i++) part(CONE, G(0xe8e0c8), g, -.3 + i * .15, .93 - (i % 2) * .12, .88, .05, .14, .05).rotation.x = i % 2 ? 0 : Math.PI;
+    [[-.4, 1.6], [.1, 1.75], [.45, 1.5], [-.1, 1.4], [.3, 1.95], [-.5, 1.95]].forEach(([x, y]) =>
+      part(SPH, G(0xffd23a), g, x, y, .8 - Math.abs(x) * .25, .09 + Math.abs(x) * .06));
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 1.1, 1.6, 0); g.add(a);
+      part(CYL, skin, a, 0, -.7, 0, .24, 1.4, .24); part(SPH, skin, a, 0, -1.4, 0, .34); return a; });
+    g.userData.anim = t => { const s = Math.sin(t * 5); body.scale.y = 1.1 + s * .04;
+      arms[0].rotation.x = s * .5; arms[1].rotation.x = -s * .5; g.rotation.z = s * .05; };
+    return g;
+  },
+  watcher() {
+    const g = new THREE.Group(), fl = new THREE.Group(); g.add(fl);
+    part(SPH, M(0xe9e4d8, { emissive: 0x221c1c, roughness: .3 }), fl, 0, 1.8, 0, .6);
+    part(SPH, G(0xb00000), fl, 0, 1.8, .4, .32); part(SPH, G(0x000000), fl, 0, 1.8, .6, .15);
+    for (let i = 0; i < 4; i++) part(BOX, G(0x8a0000), fl, Math.cos(i * 1.6) * .3, 1.8 + Math.sin(i * 1.6) * .3, .42, .03, .3, .03).rotation.z = i * 1.6;
+    const tent = [];
+    for (let i = 0; i < 6; i++) { const a = new THREE.Group(); a.position.set(Math.cos(i) * .3, 1.35, Math.sin(i) * .3); fl.add(a);
+      const c = part(CONE, M(0x7a2a3a, { emissive: 0x200810 }), a, 0, -.5, 0, .08, 1.0, .08); c.rotation.x = Math.PI; tent.push(a); }
+    g.userData.anim = t => { fl.position.y = Math.sin(t * 3) * .18;
+      tent.forEach((a, i) => { a.rotation.x = Math.sin(t * 4 + i) * .4; a.rotation.z = Math.cos(t * 3 + i) * .3; }); };
+    return g;
+  },
+  shade() {
+    const g = new THREE.Group(), cloak = M(0x08080c, { transparent: true, opacity: .82, emissive: 0x050510 });
+    const body = part(CONE, cloak, g, 0, 1.3, 0, .7, 2.6, .7);
+    part(SPH, cloak, g, 0, 2.5, 0, .36);
+    part(SPH, M(0xf2efe6, { emissive: 0x444444, roughness: .4 }), g, 0, 2.5, .22, .26, .34, .16);
+    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .35, 2.0, .1); g.add(a);
+      part(CYL, cloak, a, 0, 0, .7, .05, 1.4, .05).rotation.x = Math.PI / 2;
+      for (let k = -1; k <= 1; k++) part(CONE, G(0xf2efe6), a, k * .07, 0, 1.5, .02, .3, .02).rotation.x = Math.PI / 2; return a; });
+    g.userData.anim = t => { body.scale.x = body.scale.z = .7 + Math.sin(t * 6) * .06; g.position.y = Math.sin(t * 2.5) * .1 + .1;
+      arms[0].rotation.x = Math.sin(t * 3) * .25; arms[1].rotation.x = Math.cos(t * 3) * .25; };
+    return g;
+  },
+  horror() {
+    const g = new THREE.Group(), skin = M(0x4a0e16, { emissive: 0x200306, roughness: .5 });
+    const body = part(SPH, skin, g, 0, 2.1, 0, 1.7, 1.9, 1.6);
+    part(SPH, G(0x0a0000), g, 0, 2.0, 1.15, 1.05, 1.15, .6);                // the mouth
+    const teeth = [];
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2;
+      const c = part(CONE, G(0xf0e6c8), g, Math.cos(a) * .95, 2.0 + Math.sin(a) * 1.05, 1.55, .1, .45, .1);
+      c.rotation.z = a + Math.PI / 2; teeth.push(c); }
+    part(SPH, G(0xc01030), g, 0, 1.7, 1.35, .4, .25, .5);                   // tongue
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 1.25 + (i % 3) * .1;
+      part(SPH, G(i % 2 ? 0xffe14a : 0xff3030), g, Math.cos(a) * r, 3.2 + Math.sin(i * 1.7) * .5, .6 + Math.sin(a) * .5, .13 + (i % 3) * .05); }
+    const arms = [];
+    for (let i = 0; i < 6; i++) { const s = i < 3 ? -1 : 1, a = new THREE.Group();
+      a.position.set(s * 1.5, 1.4 + (i % 3) * .8, 0); g.add(a);
+      part(CYL, skin, a, s * 1.0, 0, 0, .13, 2.0, .13).rotation.z = Math.PI / 2;
+      part(CONE, G(0x1a0000), a, s * 2.2, 0, 0, .14, .5, .14).rotation.z = -s * Math.PI / 2; arms.push(a); }
+    g.userData.anim = t => { body.scale.y = 1.9 + Math.sin(t * 3) * .08;
+      arms.forEach((a, i) => { a.rotation.z = Math.sin(t * 3 + i * 1.3) * .5; a.rotation.y = Math.cos(t * 2.2 + i) * .5; });
+      teeth.forEach((c, i) => c.scale.y = .45 + Math.sin(t * 9 + i) * .08); };
+    return g;
+  },
+};
+
+/* ---------------------------------------------------------------- towers (look) */
+function buildTower(type) {
+  const g = new THREE.Group(), d = TOWERS[type], metal = M(0x4b5866, { metalness: .6, roughness: .4 });
+  part(CYL, M(0x2e3742, { metalness: .5 }), g, 0, .2, 0, .78, .4, .78);
+  const head = new THREE.Group(); head.position.y = .4; g.add(head);
+  const glow = G(d.color);
+  if (type === 'gun') {
+    part(BOX, metal, head, 0, .55, 0, .7, .55, .8);
+    const b = part(CYL, metal, head, 0, .6, .7, .1, .9, .1); b.rotation.x = Math.PI / 2;
+    part(BOX, glow, head, 0, .88, 0, .3, .08, .5);
+  } else if (type === 'frost') {
+    part(CYL, metal, head, 0, .35, 0, .25, .7, .25);
+    g.userData.spin = part(new THREE.OctahedronGeometry(1, 0), glow, head, 0, 1.25, 0, .42, .6, .42);
+  } else if (type === 'blast') {
+    part(BOX, metal, head, 0, .45, 0, .95, .5, .95);
+    const b = part(CYL, metal, head, 0, .85, .3, .3, .9, .3); b.rotation.x = .9;
+    part(CYL, glow, head, 0, 1.13, .65, .22, .06, .22).rotation.x = .9;
+  } else {
+    part(CYL, metal, head, 0, .9, 0, .16, 1.8, .16);
+    part(SPH, glow, head, 0, 1.95, 0, .3);
+    part(new THREE.TorusGeometry(1, .12, 6, 16), metal, head, 0, 1.3, 0, .34).rotation.x = Math.PI / 2;
+  }
+  g.userData.head = head; g.userData.pips = [];
+  return g;
+}
+
+/* ---------------------------------------------------------------- game state */
+const S = { money: 0, lives: 20, wave: 0, speed: 1, running: false, over: false, time: 0,
+  enemies: [], towers: [], shots: [], fx: [], queue: [], spawnT: 0, spawnGap: 1, waveOn: false,
+  build: null, sel: null, hpMult: 1 };
+const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+const $ = id => document.getElementById(id);
+
+function hud() {
+  $('sLives').textContent = S.lives; $('sMoney').textContent = '$' + S.money;
+  $('sWave').textContent = S.wave + ' / ' + MAX_WAVE;
+  for (const el of document.querySelectorAll('.tw')) {
+    el.classList.toggle('poor', S.money < TOWERS[el.dataset.t].cost);
+    el.classList.toggle('sel', S.build === el.dataset.t);
+  }
+  $('bWave').disabled = S.waveOn;
+  $('bWave').textContent = S.waveOn ? 'Wave ' + S.wave + '...' : (S.wave >= MAX_WAVE ? 'Done' : 'Start Wave ' + (S.wave + 1));
+  panel();
+}
+let msgTimer = 0;
+function say(html, secs = 4) {
+  const m = $('msg'); m.innerHTML = html; m.classList.add('show');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), secs * 1000);
+}
+
+const stat = t => {
+  const d = TOWERS[t.type], L = t.level - 1;
+  return { dmg: d.dmg * 1.6 ** L, range: d.range + .5 * L, rate: d.rate * .88 ** L, slow: d.slow ? d.slow + .1 * L : 0, splash: d.splash ? d.splash + .3 * L : 0 };
+};
+const upCost = t => Math.round(TOWERS[t.type].cost * .75 * t.level);
+
+function panel() {
+  const t = S.sel;
+  $('panel').classList.toggle('hidden', !t);
+  if (!t) { if (!S.build) rangeRing.visible = false; return; }
+  const s = stat(t);
+  $('pName').textContent = TOWERS[t.type].name + ' Tower';
+  $('pLevel').textContent = 'Level: ' + t.level + ' / 3';
+  $('pDmg').textContent = 'Damage: ' + Math.round(s.dmg);
+  $('pRange').textContent = 'Range: ' + s.range.toFixed(1);
+  const up = $('bUp');
+  if (t.level >= 3) { up.textContent = 'Top level'; up.disabled = true; }
+  else { up.textContent = 'Make stronger ($' + upCost(t) + ')'; up.disabled = S.money < upCost(t); }
+  $('bSell').textContent = 'Sell (+$' + Math.round(t.spent * .6) + ')';
+  showRange(t.mesh.position.x, t.mesh.position.z, s.range);
+}
+function showRange(x, z, r) { rangeRing.position.set(x, .06, z); rangeRing.scale.setScalar(r); rangeRing.visible = true; }
+
+/* towers */
+function placeTower(type, c, r) {
+  const d = TOWERS[type];
+  if (S.money < d.cost) { say('You need more money.', 2); tone(140, .15, 'square', .1); return; }
+  S.money -= d.cost;
+  const t = { type, c, r, level: 1, cd: 0, spent: d.cost, mesh: buildTower(type) };
+  t.mesh.position.set(tx(c), 0, tz(r)); t.mesh.userData.tower = t;
+  scene.add(t.mesh); S.towers.push(t); grid[r][c] = t;
+  tone(520, .12, 'triangle', .15, 780); hud();
+}
+function upgrade() {
+  const t = S.sel; if (!t || t.level >= 3 || S.money < upCost(t)) return;
+  S.money -= upCost(t); t.spent += upCost(t); t.level++;
+  t.mesh.userData.head.scale.setScalar(1 + .16 * (t.level - 1));
+  const pip = part(SPH, G(0xffe14a), t.mesh, (t.level === 2 ? -.3 : .3), .45, .68, .09);
+  pip.castShadow = false;
+  tone(620, .2, 'triangle', .15, 1240); hud();
+}
+function sell() {
+  const t = S.sel; if (!t) return;
+  S.money += Math.round(t.spent * .6);
+  scene.remove(t.mesh); S.towers.splice(S.towers.indexOf(t), 1); grid[t.r][t.c] = null;
+  S.sel = null; rangeRing.visible = false; tone(400, .15, 'triangle', .12, 200); hud();
+}
+
+/* effects */
+const UP = new THREE.Vector3(0, 1, 0), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+function beam(ax, ay, az, bx, by, bz, color, width, life) {
+  tmpA.set(ax, ay, az); tmpB.set(bx, by, bz);
+  const len = tmpA.distanceTo(tmpB), m = new THREE.Mesh(CYL, G(color, { transparent: true }));
+  m.scale.set(width, len, width); m.position.copy(tmpA).add(tmpB).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(UP, tmpB.sub(tmpA).normalize());
+  scene.add(m); S.fx.push({ m, life, max: life, kind: 'fade' });
+}
+function burst(x, y, z, color, size, life = .35) {
+  const m = new THREE.Mesh(SPH, G(color, { transparent: true, opacity: .8 }));
+  m.position.set(x, y, z); scene.add(m); S.fx.push({ m, life, max: life, kind: 'grow', size });
+}
+function ring(x, z, color, size, life = .5) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 40), G(color, { transparent: true, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .12, z); scene.add(m); S.fx.push({ m, life, max: life, kind: 'grow', size });
+}
+
+/* enemies */
+function spawn(type) {
+  const d = ENEMIES[type], g = BUILD[type]();
+  const e = { type, d, hp: d.hp * S.hpMult, dist: 0, slowT: 0, slowAmt: 0, mesh: g, x: 0, z: 0, dead: false, seed: Math.random() * 9 };
+  e.max = e.hp;
+  const back = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x220000, depthTest: false }));
+  const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff4040, depthTest: false }));
+  const w = type === 'horror' ? 3 : 1.2;
+  back.scale.set(w + .1, .2, 1); bar.scale.set(w, .13, 1); back.renderOrder = 9; bar.renderOrder = 10;
+  e.bar = bar; e.back = back; e.barW = w; back.visible = bar.visible = false;
+  scene.add(g, back, bar); S.enemies.push(e);
+  if (type === 'horror') { boom(1.2, .5); tone(60, 1.5, 'sawtooth', .3, 30); }
+}
+function hurt(e, dmg) {
+  if (e.dead) return;
+  e.hp -= dmg; e.bar.visible = e.back.visible = true;
+  if (e.hp <= 0) {
+    e.dead = true; S.money += e.d.reward;
+    burst(e.x, e.d.h * .5, e.z, 0x8a0f1f, e.d.h * .55);
+    tone(e.type === 'horror' ? 70 : 180, e.type === 'horror' ? .9 : .12, 'sawtooth', .12, 40);
+    if (e.type === 'horror') { boom(.9, .5); say('<b>The Mouth</b> is dead!', 3); }
+    hud();
+  }
+}
+function removeEnemy(e) { scene.remove(e.mesh, e.bar, e.back); }
+
+/* waves */
+function makeWave(w) {
+  const q = [], add = (t, n) => { for (let i = 0; i < n; i++) q.push(t); };
+  add('crawler', Math.min(7 + w, 14));
+  if (w >= 3) add('runner', Math.floor(w * 1.1));
+  if (w >= 5) add('brute', Math.floor((w - 3) / 1.5));
+  if (w >= 7) add('watcher', w - 4);
+  if (w >= 12) add('shade', w - 8);
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  if (w >= 10 && w % 5 === 0) add('horror', w / 5 - 1);
+  return q;
+}
+function startWave() {
+  if (S.waveOn || S.over || S.wave >= MAX_WAVE) return;
+  S.wave++; S.waveOn = true;
+  S.hpMult = 1 + .25 * (S.wave - 1) + .05 * (S.wave - 1) ** 2;
+  S.queue = makeWave(S.wave); S.spawnGap = Math.max(.32, .95 - S.wave * .03); S.spawnT = .5;
+  const n = FIRST_SEEN[S.wave];
+  if (n) say('New entity: <b>' + ENEMIES[n].name + '</b>. ' + ENEMIES[n].info, 5.5);
+  else if (S.wave % 5 === 0) say('<b>The Mouth</b> is coming again. Be ready!', 5);
+  else say('Wave ' + S.wave + ' is coming.', 2.5);
+  tone(110, .6, 'sawtooth', .16, 55); hud();
+}
+function waveDone() {
+  S.waveOn = false;
+  const bonus = 25 + S.wave * 6; S.money += bonus;
+  if (S.wave >= MAX_WAVE) return finish(true);
+  say('Wave ' + S.wave + ' is over. You get $' + bonus + '.', 3.5);
+  tone(440, .15, 'triangle', .15); setTimeout(() => tone(660, .25, 'triangle', .15), 150);
+  hud();
+}
+function finish(win) {
+  S.over = true; S.running = false;
+  $('endTitle').textContent = win ? 'YOU SAVED THE FACILITY' : 'THE CORE IS LOST';
+  $('endTitle').style.color = win ? '#7dffb0' : '#ff5b5b';
+  $('endText').innerHTML = win
+    ? 'The door is closed. No more entities can come through.<br>Good job, Commander.'
+    : 'The entities are free now.<br>You stopped ' + (S.wave - 1) + ' of ' + MAX_WAVE + ' waves. Try again, Commander.';
+  $('end').classList.remove('hidden');
+  if (win) [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .4, 'triangle', .18), i * 180));
+  else { boom(1.5, .6); tone(90, 2, 'sawtooth', .3, 25); }
+}
+function reset() {
+  S.enemies.forEach(removeEnemy); S.towers.forEach(t => scene.remove(t.mesh));
+  S.shots.forEach(s => scene.remove(s.m)); S.fx.forEach(f => scene.remove(f.m));
+  Object.assign(S, { money: 220, lives: 20, wave: 0, running: true, over: false, enemies: [], towers: [], shots: [], fx: [],
+    queue: [], waveOn: false, build: null, sel: null, hpMult: 1 });
+  for (const row of grid) row.fill(null);
+  hover.visible = rangeRing.visible = false;
+  $('end').classList.add('hidden'); hud();
+}
+
+/* ---------------------------------------------------------------- update */
+const pp = {};
+function update(dt) {
+  S.time += dt;
+  // spawn
+  if (S.queue.length) { S.spawnT -= dt; if (S.spawnT <= 0) { const t = S.queue.shift(); spawn(t); S.spawnT = t === 'horror' ? 3 : S.spawnGap; } }
+
+  // entities
+  for (const e of S.enemies) {
+    if (e.dead) continue;
+    let sp = e.d.speed;
+    if (e.slowT > 0) { e.slowT -= dt; sp *= 1 - e.slowAmt; }
+    if (e.d.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * e.d.regen * dt);
+    e.dist += sp * dt;
+    if (e.dist >= PATH_LEN) {
+      e.dead = true; S.lives = Math.max(0, S.lives - e.d.lives);
+      $('hurt').style.opacity = 1; setTimeout(() => $('hurt').style.opacity = 0, 250);
+      boom(.5, .4); tone(120, .5, 'sawtooth', .2, 40); hud();
+      if (S.lives <= 0) { finish(false); return; }
+      continue;
+    }
+    pathPos(e.dist, pp); e.x = pp.x; e.z = pp.z;
+    e.mesh.position.x = pp.x; e.mesh.position.z = pp.z;
+    e.mesh.rotation.y = Math.atan2(pp.dx, pp.dz);
+    e.mesh.userData.anim(S.time * (e.slowT > 0 ? .5 : 1) + e.seed);
+    const by = e.d.h + .5, r = Math.max(0, e.hp / e.max);
+    e.back.position.set(pp.x, by, pp.z); e.bar.position.set(pp.x, by, pp.z); e.bar.scale.x = e.barW * r;
+  }
+  for (let i = S.enemies.length - 1; i >= 0; i--) if (S.enemies[i].dead) { removeEnemy(S.enemies[i]); S.enemies.splice(i, 1); }
+
+  // towers
+  for (const t of S.towers) {
+    const s = stat(t), px = t.mesh.position.x, pz = t.mesh.position.z;
+    if (t.mesh.userData.spin) t.mesh.userData.spin.rotation.y += dt * 2;
+    t.cd -= dt;
+    let best = null;
+    for (const e of S.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - px, dz = e.z - pz;
+      if (dx * dx + dz * dz <= s.range * s.range && (!best || e.dist > best.dist)) best = e;
+    }
+    if (!best) continue;
+    if (t.type !== 'frost') t.mesh.userData.head.rotation.y = Math.atan2(best.x - px, best.z - pz);
+    if (t.cd > 0) continue;
+    t.cd = s.rate;
+    const ty = best.d.h * .55;
+    if (t.type === 'gun') {
+      beam(px, 1.0, pz, best.x, ty, best.z, 0xffe9a0, .04, .07); hurt(best, s.dmg);
+      if (S.time - lastShot > .07) { tone(900, .04, 'square', .035, 500); lastShot = S.time; }
+    } else if (t.type === 'laser') {
+      beam(px, 2.4, pz, best.x, ty, best.z, 0xff44aa, .1, .22); burst(best.x, ty, best.z, 0xff88cc, .6, .2);
+      hurt(best, s.dmg); tone(1400, .25, 'sawtooth', .06, 200);
+    } else if (t.type === 'frost') {
+      ring(px, pz, 0x66ddff, s.range, .45); tone(1800, .2, 'sine', .04, 900);
+      for (const e of S.enemies) {
+        const dx = e.x - px, dz = e.z - pz;
+        if (e.dead || dx * dx + dz * dz > s.range * s.range) continue;
+        hurt(e, s.dmg); if (!e.d.noSlow) { e.slowT = 1.6; e.slowAmt = Math.max(e.slowAmt * (e.slowT > 0 ? 1 : 0), s.slow); }
+      }
+    } else {
+      const m = new THREE.Mesh(SPH, G(0xffb060)); m.scale.setScalar(.2); m.position.set(px, 1.5, pz); scene.add(m);
+      S.shots.push({ m, target: best, tx: best.x, tz: best.z, sx: px, sz: pz, t: 0, dmg: s.dmg, splash: s.splash });
+      tone(200, .12, 'square', .06, 90);
+    }
+  }
+
+  // bombs
+  for (let i = S.shots.length - 1; i >= 0; i--) {
+    const b = S.shots[i];
+    if (!b.target.dead) { b.tx = b.target.x; b.tz = b.target.z; }
+    b.t += dt * 2.6; const k = Math.min(1, b.t);
+    b.m.position.set(b.sx + (b.tx - b.sx) * k, 1.5 + Math.sin(k * Math.PI) * 2.2 - k * 1.1, b.sz + (b.tz - b.sz) * k);
+    if (k >= 1) {
+      burst(b.tx, .5, b.tz, 0xff8830, b.splash, .3); boom(.25, .14);
+      for (const e of S.enemies) { const dx = e.x - b.tx, dz = e.z - b.tz; if (!e.dead && dx * dx + dz * dz <= b.splash * b.splash) hurt(e, b.dmg); }
+      scene.remove(b.m); S.shots.splice(i, 1);
+    }
+  }
+
+  if (S.waveOn && !S.queue.length && !S.enemies.length) waveDone();
+}
+
+function updateFx(dt) {
+  for (let i = S.fx.length - 1; i >= 0; i--) {
+    const f = S.fx[i]; f.life -= dt; const k = Math.max(0, f.life / f.max);
+    f.m.material.opacity = k * .85;
+    if (f.kind === 'grow') f.m.scale.setScalar(f.size * (1 - k * .8));
+    if (f.life <= 0) { scene.remove(f.m); f.m.material.dispose(); S.fx.splice(i, 1); }
+  }
+}
+
+/* the room gets darker and more red when the waves go up */
+const calm = new THREE.Color(0x8fa8d0), dreadC = new THREE.Color(0x6a2030);
+function mood(t) {
+  const k = Math.min(1, S.wave / MAX_WAVE);
+  ambient.color.copy(calm).lerp(dreadC, k); ambient.intensity = 1.9 - k * .8;
+  let flick = 1;
+  if (S.wave >= 6 && Math.sin(t * 1.3) > .96 - k * .1) flick = .45 + Math.random() * .4;
+  sun.intensity = (2.6 - k * .9) * flick;
+  portalCore.scale.setScalar(1 + Math.sin(t * 3) * .05 + k * .08);
+  portalCore.material.color.setHSL(.76 + k * .23, 1, .5 + Math.sin(t * 5) * .08);
+  portalInner.scale.setScalar(1 + Math.sin(t * 2.2) * .2);
+  portalLight.intensity = 40 + Math.sin(t * 4) * 12 + (S.waveOn ? 25 : 0);
+  portalLight.color.copy(portalCore.material.color);
+  coreGem.rotation.y = t; coreGem.rotation.x = t * .6; coreGem.position.y = 1.6 + Math.sin(t * 2) * .12;
+  coreRing.rotation.x = t * .8; coreRing.rotation.y = t * .5;
+  const low = S.lives <= 6;
+  coreLight.intensity = low ? 20 + Math.abs(Math.sin(t * 8)) * 30 : 35;
+  coreGem.material.color.setHex(low ? 0xff6a5a : 0x55f0ff); coreLight.color.setHex(low ? 0xff5040 : 0x40e8ff);
+  $('dread').style.opacity = .15 + k * .7;
+}
+
+let last = performance.now();
+function frame(now) {
+  const real = Math.min(.05, (now - last) / 1000); last = now;
+  if (S.running) { const steps = S.speed; for (let i = 0; i < steps && S.running; i++) update(real); }
+  updateFx(real * (S.running ? S.speed : 1));
+  mood(now / 1000);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ---------------------------------------------------------------- input */
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+function pick(ev) {
+  ndc.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const res = { tower: null, c: -1, r: -1, ok: false };
+  if (!S.build) {
+    const hits = ray.intersectObjects(S.towers.map(t => t.mesh), true);
+    if (hits.length) { let o = hits[0].object; while (o && !o.userData.tower) o = o.parent; if (o) res.tower = o.userData.tower; }
+  }
+  if (ray.ray.intersectPlane(ground, hit)) {
+    const c = Math.floor(hit.x / T + COLS / 2), r = Math.floor(hit.z / T + ROWS / 2);
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) { res.c = c; res.r = r; res.ok = true; if (!res.tower) res.tower = grid[r][c]; }
+  }
+  return res;
+}
+const canBuild = (c, r) => !pathSet.has(c + ',' + r) && !grid[r][c];
+
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (!S.running || ev.pointerType === 'touch') return;
+  const p = pick(ev);
+  if (S.build && p.ok) {
+    const ok = canBuild(p.c, p.r);
+    hover.visible = true; hover.position.set(tx(p.c), .04, tz(p.r)); hover.material.color.setHex(ok ? 0x55ff99 : 0xff4444);
+    if (ok) showRange(tx(p.c), tz(p.r), TOWERS[S.build].range); else rangeRing.visible = false;
+  } else if (S.build) { hover.visible = rangeRing.visible = false; }
+  renderer.domElement.style.cursor = (S.build ? p.ok && canBuild(p.c, p.r) : p.tower) ? 'pointer' : 'default';
+});
+renderer.domElement.addEventListener('pointerdown', ev => {
+  if (!S.running) return;
+  if (ev.button === 2) { cancelBuild(); return; }
+  const p = pick(ev);
+  if (S.build) {
+    if (p.ok && canBuild(p.c, p.r)) placeTower(S.build, p.c, p.r);
+    else if (p.ok) { say('You cannot build here.', 1.5); tone(140, .12, 'square', .08); }
+    return;
+  }
+  S.sel = p.tower || null; hud();
+});
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+function cancelBuild() { S.build = null; hover.visible = false; rangeRing.visible = false; hud(); }
+addEventListener('keydown', e => {
+  if (!S.running) return;
+  if (e.key === 'Escape') { S.sel = null; cancelBuild(); }
+  if (e.key === ' ') { e.preventDefault(); startWave(); }
+  const k = Object.keys(TOWERS)[+e.key - 1]; if (k) chooseTower(k);
+});
+function chooseTower(k) { S.build = S.build === k ? null : k; S.sel = null; if (!S.build) { hover.visible = rangeRing.visible = false; } hud(); }
+
+/* tower buttons */
+for (const [k, d] of Object.entries(TOWERS)) {
+  const b = document.createElement('button'); b.className = 'tw'; b.dataset.t = k;
+  b.innerHTML = `<b><span class="dot" style="background:#${d.color.toString(16).padStart(6, '0')}"></span>${d.name}</b><i>${d.desc}</i><span>$${d.cost}</span>`;
+  b.onclick = () => chooseTower(k); $('towers').append(b);
+}
+$('bWave').onclick = startWave;
+$('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 3 : 1; $('bSpeed').textContent = 'Speed x' + S.speed; };
+$('bSound').onclick = () => { soundOn = !soundOn; if (master) master.gain.value = soundOn ? .5 : 0; $('bSound').textContent = 'Sound: ' + (soundOn ? 'On' : 'Off'); };
+$('bUp').onclick = upgrade; $('bSell').onclick = sell;
+$('bAgain').onclick = () => { reset(); say('Pick a tower. Then click a dark floor tile.', 5); };
+
+/* ---------------------------------------------------------------- intro */
+let capTimers = [], introDone = false;
+function playIntro() {
+  $('title').classList.add('hidden'); $('introTalk').classList.remove('hidden');
+  initAudio();
+  const run = total => {
+    const weights = INTRO.map(s => s.length + 14), sum = weights.reduce((a, b) => a + b, 0);
+    let t = 0;
+    INTRO.forEach((s, i) => { capTimers.push(setTimeout(() => $('caption').textContent = s, t * 1000)); t += weights[i] / sum * total; });
+    capTimers.push(setTimeout(endIntro, (total + .8) * 1000));
+  };
+  let started = false;
+  const go = () => { if (started) return; started = true; run(isFinite(voice.duration) && voice.duration > 5 ? voice.duration : 30.7); };
+  voice.currentTime = 0;
+  voice.play().then(go).catch(go);          // if the voice cannot play, still show the words
+  voice.onended = () => setTimeout(endIntro, 600);
+}
+function endIntro() {
+  if (introDone) return; introDone = true;
+  capTimers.forEach(clearTimeout); voice.pause();
+  $('introTalk').classList.add('hidden');
+  for (const id of ['hud', 'controls', 'towers']) $(id).classList.remove('hidden');
+  reset();
+  say('Pick a tower. Then click a dark floor tile.<br>Then press <b>Start Wave</b>.', 8);
+}
+$('bStart').onclick = playIntro;
+$('skip').onclick = endIntro;
+
+hud();
+requestAnimationFrame(frame);
+window.__ed = { S, startWave, placeTower, update, TOWERS, ENEMIES };   // for testing
+</script>
+</body>
+</html>

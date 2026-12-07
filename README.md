@@ -17,6 +17,8 @@ entities are coming through it. Build towers, stop the entities, and save the co
 ## What happens
 
 - **New entities** - the first time a new entity comes, you see it with your own eyes. Be ready.
+- **Slinder** - from wave 6, a tall thing with no face walks the path. It cannot die and it does not
+  hurt the core, but your towers must shoot at it while it is near. It is gone just before the core.
 - **Dimensional Rift** - 8 and 16 waves into every sector, a new door opens with a new green path.
   Towers in its way are broken (you get the money back). Move your defense!
 - **New sector** - after every 20 waves the map gets bigger and the core moves away.
